@@ -73,8 +73,7 @@ def subscribe(cloud_event):
                 "customer_id": str(customer_id),
                 "amount": numeric_amount,
                 "status": str(status).upper(),
-                "quality_flag": quality_flag,
-                "processed_at": now
+                "quality_flag": quality_flag
             })
 
         except Exception as e:

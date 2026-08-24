@@ -1,0 +1,4 @@
+{"order_id": "ORD-3001", "customer_id": "CUST-10", "amount": 6500.00, "status": "processing"}
+{"order_id": "ORD-3002", "customer_id": "CUST-11", "amount": -50.00, "status": "completed"}
+{"order_id": "", "customer_id": "CUST-12", "amount": 200.00, "status": "pending"}
+{"order_id": "ORD-3004", "customer_id": "CUST-13", "amount": 1500.00, "status": "delivered"}
