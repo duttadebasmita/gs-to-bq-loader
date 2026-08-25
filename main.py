@@ -10,21 +10,18 @@ storage_client = storage.Client()
 
 @functions_framework.cloud_event
 def subscribe(cloud_event):
-    # 1. Decode Pub/Sub notification payload from GCS event
+    # Decode notification payload from GCS
     pubsub_message = base64.b64decode(cloud_event.data["message"]["data"]).decode('utf-8')
     file_metadata = json.loads(pubsub_message)
-
-    print(f"Received file metadata: {file_metadata}")
-    
+   
     bucket_name = file_metadata['bucket']
     file_name = file_metadata['name']
-    
-    # Process JSON files only
+   
     if not file_name.endswith('.json'):
         print(f"Skipping non-JSON file: {file_name}")
         return
 
-    # 2. Download file contents directly from GCS bucket
+    # Download raw text directly from Cloud Storage
     bucket = storage_client.bucket(bucket_name)
     blob = bucket.blob(file_name)
     file_content = blob.download_as_text()
@@ -33,7 +30,7 @@ def subscribe(cloud_event):
     dlq_records = []
     now = datetime.now(timezone.utc).isoformat()
 
-    # 3. Rules Engine: Iterate and validate each row
+    # Rules Engine
     for line in file_content.strip().split('\n'):
         if not line.strip():
             continue
@@ -66,14 +63,15 @@ def subscribe(cloud_event):
                 })
                 continue
 
-            # Rule 3 & 4: Transformation & Dynamic Quality Tagging
+            # Rule 3 & 4: Cleansing & Dynamic Quality Tagging
             quality_flag = "HIGH_VALUE" if numeric_amount > 5000 else "STANDARD"
             clean_records.append({
                 "order_id": str(order_id),
                 "customer_id": str(customer_id),
                 "amount": numeric_amount,
                 "status": str(status).upper(),
-                "quality_flag": quality_flag
+                "quality_flag": quality_flag,
+                "processed_at": now
             })
 
         except Exception as e:
@@ -83,13 +81,13 @@ def subscribe(cloud_event):
                 "failed_at": now
             })
 
-    # 4. Route valid records to clean_orders table
+    # Route valid records to clean_orders
     if clean_records:
         errors = bq_client.insert_rows_json("phase3_mastery.clean_orders", clean_records)
         if errors:
             print(f"Errors inserting clean records: {errors}")
 
-    # 5. Route rejected records to DLQ table
+    # Route bad records to DLQ
     if dlq_records:
         errors = bq_client.insert_rows_json("phase3_mastery.dlq_orders", dlq_records)
         if errors:
